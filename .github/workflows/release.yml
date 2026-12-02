@@ -1,0 +1,29 @@
+name: Publish macOS release
+on:
+  push:
+    branches: [main]
+    paths: ['releases/*.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: publish-macos-release
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Publish verified release archive
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import plistlib; print(plistlib.load(open("Sources/UFOCow/Resources/Info.plist", "rb"))["CFBundleShortVersionString"])')
+          tag="v$version"
+          archive="releases/UFOCow-$version-macOS-arm64.zip"
+          unzip -tq "$archive"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" "$archive" --clobber
+          else
+            gh release create "$tag" "$archive" --verify-tag --title "UFO Cow $version" \
+              --notes 'macOS 13 이상 · Apple Silicon용 데스크탑 펫이에요. ZIP을 풀고 UFOCow 앱을 응용 프로그램 폴더로 옮겨 열어 주세요. 로컬 서명을 사용하며 Apple 공증을 받지 않은 빌드예요.'
+          fi
